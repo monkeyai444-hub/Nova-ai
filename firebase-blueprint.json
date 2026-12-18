@@ -1,0 +1,203 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user profile and personalized AI assistant preferences",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated Firebase UID"
+        },
+        "email": {
+          "type": "string",
+          "description": "User email address from Google Sign-In"
+        },
+        "name": {
+          "type": "string",
+          "description": "Display name"
+        },
+        "avatarUrl": {
+          "type": "string",
+          "description": "Optional profile photo URL"
+        },
+        "customInstructions": {
+          "type": "string",
+          "description": "Optional custom system instructions applied to chats"
+        },
+        "preferredModel": {
+          "type": "string",
+          "description": "Preferred Gemini model ID"
+        },
+        "darkMode": {
+          "type": "boolean",
+          "description": "Theme preference (true for dark mode, false for light mode)"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()"
+        }
+      },
+      "required": ["userId", "email", "name", "createdAt", "updatedAt"]
+    },
+    "ChatThread": {
+      "title": "ChatThread",
+      "description": "A single AI conversation thread belonging to a user",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase UID"
+        },
+        "title": {
+          "type": "string",
+          "description": "Auto-generated or user-renamed 3-5 word chat title"
+        },
+        "model": {
+          "type": "string",
+          "description": "Active Gemini model identifier for this chat"
+        },
+        "persona": {
+          "type": "string",
+          "description": "Optional persona identifier (e.g., Coding, Writing, Tutor)"
+        },
+        "pinned": {
+          "type": "boolean",
+          "description": "Whether the chat is pinned/starred in Library"
+        },
+        "lastMessagePreview": {
+          "type": "string",
+          "description": "Short preview snippet of the latest message"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()"
+        }
+      },
+      "required": ["userId", "title", "model", "createdAt", "updatedAt"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Individual message inside a chat thread",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase UID"
+        },
+        "chatId": {
+          "type": "string",
+          "description": "Parent chat thread ID"
+        },
+        "role": {
+          "type": "string",
+          "enum": ["user", "assistant", "system"],
+          "description": "Message author role"
+        },
+        "content": {
+          "type": "string",
+          "description": "Markdown text content of the message"
+        },
+        "model": {
+          "type": "string",
+          "description": "Gemini model used to generate assistant reply"
+        },
+        "feedback": {
+          "type": "string",
+          "enum": ["none", "liked", "disliked"],
+          "description": "User feedback rating for assistant messages"
+        },
+        "attachmentNames": {
+          "type": "array",
+          "description": "Names of attached images or files (max 5)"
+        },
+        "attachmentTypes": {
+          "type": "array",
+          "description": "MIME types of attached images or files (max 5)"
+        },
+        "generatedImageBase64": {
+          "type": "string",
+          "description": "Optional compressed JPEG Base64 string of AI-generated image"
+        },
+        "orderIndex": {
+          "type": "integer",
+          "description": "Monotonic message sequence number in the chat"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()"
+        }
+      },
+      "required": ["userId", "chatId", "role", "content", "orderIndex", "createdAt", "updatedAt"]
+    },
+    "GeneratedImageRecord": {
+      "title": "GeneratedImageRecord",
+      "description": "Saved AI-generated artwork displayed in the Images studio gallery",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase UID"
+        },
+        "chatId": {
+          "type": "string",
+          "description": "Optional originating chat ID"
+        },
+        "prompt": {
+          "type": "string",
+          "description": "Text prompt used to generate the image"
+        },
+        "imageBase64": {
+          "type": "string",
+          "description": "Compressed JPEG Base64 image data"
+        },
+        "model": {
+          "type": "string",
+          "description": "Gemini image generation model ID"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()"
+        }
+      },
+      "required": ["userId", "prompt", "imageBase64", "model", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profile, custom instructions, and theme/model settings"
+    },
+    "/users/{userId}/chats/{chatId}": {
+      "schema": { "$ref": "#/entities/ChatThread" },
+      "description": "User's chat conversation threads"
+    },
+    "/users/{userId}/chats/{chatId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Ordered conversation messages within a chat thread"
+    },
+    "/users/{userId}/generatedImages/{imageId}": {
+      "schema": { "$ref": "#/entities/GeneratedImageRecord" },
+      "description": "User's generated image gallery items"
+    }
+  }
+}

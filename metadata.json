@@ -1,0 +1,6 @@
+{
+  "name": "NovaChat",
+  "description": "AI chat assistant with real-time streaming, multimodal file analysis, image creation, and synced cloud chat history.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

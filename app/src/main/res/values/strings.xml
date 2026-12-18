@@ -1,0 +1,17 @@
+<resources>
+    <string name="app_name">NovaChat</string>
+    <string name="sign_in_with_google">Continue with Google</string>
+    <string name="signing_in">Signing in…</string>
+    <string name="auth_tagline">Intelligent conversations, multimodal vision, and instant image creation — synced across your devices.</string>
+    <string name="ask_placeholder">Ask NovaChat</string>
+    <string name="ask_image_placeholder">Describe an image to create…</string>
+    <string name="new_chat">Chat</string>
+    <string name="menu_images">Images</string>
+    <string name="menu_library">Library</string>
+    <string name="menu_customize">Customize</string>
+    <string name="menu_explore">Explore</string>
+    <string name="temporary_chat_label">Temporary chat</string>
+    <string name="stop_generating">Stop generating</string>
+    <string name="regenerate_response">Regenerate</string>
+    <string name="sign_out">Sign out</string>
+</resources>

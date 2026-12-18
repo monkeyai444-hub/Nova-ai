@@ -1,0 +1,169 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId == request.auth.uid && isValidId(data.userId) &&
+             data.email is string && data.email.size() <= 254 &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 100 &&
+             (!('avatarUrl' in data) || (data.avatarUrl is string && data.avatarUrl.size() <= 500)) &&
+             (!('customInstructions' in data) || (data.customInstructions is string && data.customInstructions.size() <= 2000)) &&
+             (!('preferredModel' in data) || (data.preferredModel is string && data.preferredModel.size() >= 1 && data.preferredModel.size() <= 64)) &&
+             (!('darkMode' in data) || data.darkMode is bool);
+    }
+
+    function isValidChat(data) {
+      return data.userId is string && data.userId == request.auth.uid && isValidId(data.userId) &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             data.model is string && data.model.size() >= 1 && data.model.size() <= 64 &&
+             (!('persona' in data) || (data.persona is string && data.persona.size() <= 64)) &&
+             (!('pinned' in data) || data.pinned is bool) &&
+             (!('lastMessagePreview' in data) || (data.lastMessagePreview is string && data.lastMessagePreview.size() <= 300));
+    }
+
+    function isValidMessage(data, chatId) {
+      return data.userId is string && data.userId == request.auth.uid && isValidId(data.userId) &&
+             data.chatId is string && data.chatId == chatId && isValidId(data.chatId) &&
+             data.role is string && data.role in ['user', 'assistant', 'system'] &&
+             data.content is string && data.content.size() <= 50000 &&
+             data.orderIndex is int && data.orderIndex >= 0 &&
+             (!('model' in data) || (data.model is string && data.model.size() <= 64)) &&
+             (!('feedback' in data) || (data.feedback is string && data.feedback in ['none', 'liked', 'disliked'])) &&
+             (!('attachmentNames' in data) || (data.attachmentNames is list && data.attachmentNames.size() <= 5 && (data.attachmentNames.size() == 0 || data.attachmentNames[0] is string))) &&
+             (!('attachmentTypes' in data) || (data.attachmentTypes is list && data.attachmentTypes.size() <= 5 && (data.attachmentTypes.size() == 0 || data.attachmentTypes[0] is string))) &&
+             (!('generatedImageBase64' in data) || (data.generatedImageBase64 is string && data.generatedImageBase64.size() <= 600000));
+    }
+
+    function isValidGeneratedImage(data) {
+      return data.userId is string && data.userId == request.auth.uid && isValidId(data.userId) &&
+             (!('chatId' in data) || (data.chatId is string && data.chatId.size() <= 128)) &&
+             data.prompt is string && data.prompt.size() >= 1 && data.prompt.size() <= 2000 &&
+             data.imageBase64 is string && data.imageBase64.size() >= 1 && data.imageBase64.size() <= 600000 &&
+             data.model is string && data.model.size() >= 1 && data.model.size() <= 64;
+    }
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().keys().hasAll(['userId', 'email', 'name', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'email', 'name', 'avatarUrl', 'customInstructions', 'preferredModel', 'darkMode', 'createdAt', 'updatedAt']) &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       isValidUserProfile(incoming());
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['email', 'name', 'avatarUrl', 'customInstructions', 'preferredModel', 'darkMode', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      match /chats/{chatId} {
+        allow get: if isOwner(userId) && isValidId(chatId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(chatId) &&
+                         incoming().keys().hasAll(['userId', 'title', 'model', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'title', 'model', 'persona', 'pinned', 'lastMessagePreview', 'createdAt', 'updatedAt']) &&
+                         incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                         isValidChat(incoming());
+
+        allow update: if isOwner(userId) &&
+                         isValidId(chatId) &&
+                         isValidChat(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                         (
+                           incoming().diff(existing()).affectedKeys().hasOnly(['title', 'updatedAt']) ||
+                           incoming().diff(existing()).affectedKeys().hasOnly(['model', 'updatedAt']) ||
+                           incoming().diff(existing()).affectedKeys().hasOnly(['pinned', 'updatedAt']) ||
+                           incoming().diff(existing()).affectedKeys().hasOnly(['lastMessagePreview', 'updatedAt']) ||
+                           incoming().diff(existing()).affectedKeys().hasOnly(['title', 'lastMessagePreview', 'model', 'updatedAt'])
+                         );
+
+        allow delete: if isOwner(userId) && isValidId(chatId);
+
+        match /messages/{messageId} {
+          allow get: if isOwner(userId) && isValidId(chatId) && isValidId(messageId);
+          allow list: if isOwner(userId) && isValidId(chatId);
+
+          allow create: if isOwner(userId) &&
+                           isValidId(chatId) &&
+                           isValidId(messageId) &&
+                           incoming().keys().hasAll(['userId', 'chatId', 'role', 'content', 'orderIndex', 'createdAt', 'updatedAt']) &&
+                           incoming().keys().hasOnly(['userId', 'chatId', 'role', 'content', 'model', 'feedback', 'attachmentNames', 'attachmentTypes', 'generatedImageBase64', 'orderIndex', 'createdAt', 'updatedAt']) &&
+                           incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                           incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                           isValidMessage(incoming(), chatId) &&
+                           existsAfter(/databases/$(database)/documents/users/$(userId)/chats/$(chatId));
+
+          allow update: if isOwner(userId) &&
+                           isValidId(chatId) &&
+                           isValidId(messageId) &&
+                           isValidMessage(incoming(), chatId) &&
+                           incoming().userId == existing().userId &&
+                           incoming().chatId == existing().chatId &&
+                           incoming().role == existing().role &&
+                           incoming().orderIndex == existing().orderIndex &&
+                           incoming().createdAt == existing().createdAt &&
+                           incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                           (
+                             incoming().diff(existing()).affectedKeys().hasOnly(['content', 'updatedAt']) ||
+                             incoming().diff(existing()).affectedKeys().hasOnly(['content', 'model', 'generatedImageBase64', 'updatedAt']) ||
+                             incoming().diff(existing()).affectedKeys().hasOnly(['feedback', 'updatedAt'])
+                           );
+
+          allow delete: if isOwner(userId) && isValidId(chatId) && isValidId(messageId);
+        }
+      }
+
+      match /generatedImages/{imageId} {
+        allow get: if isOwner(userId) && isValidId(imageId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(imageId) &&
+                         incoming().keys().hasAll(['userId', 'prompt', 'imageBase64', 'model', 'createdAt']) &&
+                         incoming().keys().hasOnly(['userId', 'chatId', 'prompt', 'imageBase64', 'model', 'createdAt']) &&
+                         incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                         isValidGeneratedImage(incoming());
+
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(imageId);
+      }
+    }
+  }
+}
